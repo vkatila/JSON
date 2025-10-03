@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8">
+  <title>Helsingin sää</title>
+</head>
+<body>
+  <h1>Helsingin sää</h1>
+
+  <div id="aika"></div>
+  <div id="saa"></div>
+
+  <script>
+    // Aika kun sivu ladattiin
+    const nyt = new Date();
+    document.getElementById("aika").textContent = "Sivu ladattu: " + nyt.toLocaleString("fi-FI");
+
+    // OpenWeatherMap API -osoite
+    const url = "https://api.openweathermap.org/data/2.5/weather?id=658225&appid=665ecd56dfc08dbb50feb8b8f5034e28&lang=fi&units=metric";
+
+    // Haetaan data
+    fetch(url)
+      .then(response => response.json())
+      .then(data => {
+        // Haetaan tarvittavat tiedot
+        const saa = data.weather[0].description; // sääkuvaus
+        const lampotila = data.main.temp;        // lämpötila
+        const tuuli = data.wind.speed;           // tuulen nopeus m/s
+        const kuvaUrl = "https://openweathermap.org/img/wn/" + data.weather[0].icon + "@2x.png";
+
+        // Kirjoitetaan sivulle
+        document.getElementById("saa").innerHTML = `
+          <p><b>Sää:</b> ${saa}</p>
+          <p><b>Lämpötila:</b> ${lampotila.toFixed(1)} °C</p>
+          <p><b>Tuuli:</b> ${tuuli} m/s</p>
+          <img src="${kuvaUrl}" alt="Sääkuva">
+        `;
+      })
+      .catch(err => {
+        document.getElementById("saa").textContent = "Säätietoa ei voitu hakea.";
+        console.error(err);
+      });
+  </script>
+</body>
+</html>

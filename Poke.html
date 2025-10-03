@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pokemon haku</title>
+  <style>
+    body { font-family: Arial, sans-serif; }
+    #ominaisuudet dt { font-weight: bold; margin-top: 6px; }
+    #ominaisuudet dd { margin: 0 0 8px 0; }
+    #toiminnot { margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <h1>Pokemon haku</h1>
+
+  <p>
+    <input type="text" id="pokemonName" placeholder="Kirjoita Pokemonin nimi">
+    <button onclick="poke()">Hae</button>
+  </p>
+
+  <div id="nimi">Kirjoita laatikkoon Pokemonin nimi</div>
+  <div id="kuva2"></div>
+
+  <!-- Tänne lisätään "Käännä" -painike pokekuva()-funktiossa -->
+  <div id="toiminnot"></div>
+
+  <h2>Ominaisuudet</h2>
+  <dl id="ominaisuudet"></dl>
+
+  <div id="vastaus" style="color:red;"></div>
+
+  <script>
+    // Viimeisimmän haun API-nimi (pienillä kirjaimilla) talteen kääntöä varten
+    let lastPokeName = "";
+
+    // Funktio: näyttää kuvan & nimen, luo Käännä-painikkeen ja näyttää 3 ominaisuutta
+    function pokekuva(obj, nameForDisplay, apiName) {
+      // Kuva (etu)
+      const frontImg =
+        (obj.sprites?.other?.["official-artwork"]?.front_default) ||
+        (obj.sprites?.front_default) || "";
+
+      // Nimi näytettävässä muodossa (iso alkukirjain)
+      const properName = nameForDisplay
+        ? nameForDisplay.charAt(0).toUpperCase() + nameForDisplay.slice(1)
+        : (obj.name ? obj.name.charAt(0).toUpperCase() + obj.name.slice(1) : "");
+
+      // Kirjoitetaan kuva ja nimi sivulle
+      document.getElementById("kuva2").innerHTML = frontImg
+        ? `<img src="${frontImg}" alt="${properName}" style="max-width:250px;">`
+        : "Kuvaa ei löytynyt.";
+      document.getElementById("nimi").innerHTML = `<b>${properName}</b>`;
+
+      // Lasketaan ominaisuudet
+      // height: dm -> m, weight: hg -> kg
+      const heightM = (obj.height ?? 0) / 10;
+      const weightKg = (obj.weight ?? 0) / 10;
+      const types = (obj.types || []).map(t => t.type?.name).join(", ");
+
+      // Näytetään kolme ominaisuutta selkeästi
+      const omin = document.getElementById("ominaisuudet");
+      omin.innerHTML = `
+        <dt>Tyyppi</dt><dd>${types || "-"}</dd>
+        <dt>Pituus</dt><dd>${heightM ? heightM.toFixed(1) + " m" : "-"}</dd>
+        <dt>Paino</dt><dd>${weightKg ? weightKg.toFixed(1) + " kg" : "-"}</dd>
+      `;
+
+      // Luodaan "Käännä" -painike määriteltyyn alueeseen
+      const toim = document.getElementById("toiminnot");
+      toim.innerHTML = `<button onclick="kaanna()">Käännä</button>`;
+
+      // Talteen API-nimi käännön fetchiä varten
+      lastPokeName = apiName;
+
+      // Tyhjennetään hakukenttä
+      document.getElementById("pokemonName").value = "";
+    }
+
+    // Funktio: hakee selkäkuvan ja korvaa edellisen
+    function kaanna() {
+      if (!lastPokeName) return;
+
+      fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(lastPokeName)}`)
+        .then(res => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(data => {
+          const backImg =
+            (data.sprites?.back_default) ||
+            (data.sprites?.back_shiny) || // fallback jos back_default puuttuu
+            (data.sprites?.front_default) || ""; // viimeinen fallback
+
+          const properName = data.name
+            ? data.name.charAt(0).toUpperCase() + data.name.slice(1)
+            : "";
+
+          document.getElementById("kuva2").innerHTML = backImg
+            ? `<img src="${backImg}" alt="${properName} (selin)" style="max-width:250px;">`
+            : "Selkäkuvaa ei löytynyt.";
+          // Nimi pidetään samana otsikossa; ei tarvetta muuttaa ominaisuuksia
+        })
+        .catch(err => {
+          console.error(err);
+          document.getElementById("vastaus").textContent = "Selkäkuvaa ei pystytä hakemaan.";
+        });
+    }
+
+    // Funktio: hakee API:sta Pokemonin tiedot etukuvan näyttöä varten
+    function poke() {
+      const pokeName = document.getElementById("pokemonName").value.toLowerCase().trim();
+      const originalInput = document.getElementById("pokemonName").value.trim();
+
+      if (!pokeName) {
+        document.getElementById("vastaus").textContent = "Anna Pokemonin nimi.";
+        return;
+      }
+      document.getElementById("vastaus").textContent = "";
+
+      fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(pokeName)}`)
+        .then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.json();
+        })
+        .then(function (responseJson) {
+          // Näytetään kuva, nimi, ominaisuudet ja luodaan käännä-painike
+          // Välitetään myös API-nimi (pienillä) kaanna()-funktiota varten
+          pokekuva(responseJson, originalInput || responseJson.name, pokeName);
+        })
+        .catch(function (error) {
+          document.getElementById("vastaus").textContent = "Tietoa ei pystytä hakemaan.";
+          document.getElementById("kuva2").innerHTML = "";
+          document.getElementById("nimi").textContent = "";
+          document.getElementById("ominaisuudet").innerHTML = "";
+          document.getElementById("toiminnot").innerHTML = "";
+          console.error(error);
+        });
+    }
+
+    // Enter-tuki
+    document.getElementById("pokemonName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") poke();
+    });
+  </script>
+</body>
+</html>
